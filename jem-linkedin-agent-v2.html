@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jem — LinkedIn Community Manager: Agent Architecture v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: #FFF7EC;
+    font-family: 'Inter', 'Manrope', system-ui, sans-serif;
+    color: #062133;
+    position: relative;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  .glow-1 {
+    position: fixed; top: -20%; right: -10%;
+    width: 50vw; height: 50vw;
+    background: radial-gradient(circle, rgba(255,105,127,0.06) 0%, transparent 60%);
+    pointer-events: none; z-index: 0;
+  }
+  .glow-2 {
+    position: fixed; bottom: -20%; left: -10%;
+    width: 45vw; height: 45vw;
+    background: radial-gradient(circle, rgba(87,60,255,0.04) 0%, transparent 60%);
+    pointer-events: none; z-index: 0;
+  }
+  .container { position: relative; z-index: 1; max-width: 1040px; margin: 0 auto; padding: 48px 24px 64px; }
+  .logo { display: inline-flex; align-items: center; background: #FF697F; border-radius: 14px; padding: 6px 16px; margin-bottom: 24px; font-weight: 700; font-size: 18px; color: white; letter-spacing: -0.5px; }
+  .channel-pill { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,105,127,0.1); border-radius: 100px; padding: 5px 12px 5px 8px; color: #FF697F; font-size: 12px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 12px; }
+  .version-pill { display: inline-flex; align-items: center; gap: 5px; background: rgba(34,168,97,0.08); border-radius: 100px; padding: 5px 12px; color: #22A861; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; margin-left: 8px; }
+  h1 { font-size: clamp(26px, 4.5vw, 40px); font-weight: 700; line-height: 1.15; letter-spacing: -1.5px; margin: 0 0 14px; }
+  .subtitle { font-size: clamp(14px, 2vw, 16px); line-height: 1.65; color: rgba(6,33,51,0.55); max-width: 620px; }
+
+  .arch-badge { display: inline-flex; align-items: center; gap: 8px; background: white; border: 1.5px solid rgba(6,33,51,0.08); border-radius: 12px; padding: 10px 16px; margin-top: 16px; }
+  .arch-badge-dot { width: 8px; height: 8px; border-radius: 50%; background: #22A861; animation: pulse 2s infinite; }
+  .arch-badge-text { font-size: 12px; font-weight: 600; color: rgba(6,33,51,0.5); }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* Tabs */
+  .tabs { display: inline-flex; gap: 2px; background: rgba(6,33,51,0.04); border-radius: 10px; padding: 3px; margin-bottom: 28px; }
+  .tab-btn { padding: 7px 16px; border-radius: 8px; border: none; background: transparent; color: rgba(6,33,51,0.4); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
+  .tab-btn.active { background: white; color: #062133; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+
+  /* Cards grid */
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .agent-card {
+    background: rgba(255,255,255,0.5); border: 1.5px solid rgba(6,33,51,0.07);
+    border-radius: 14px; padding: 20px 18px; cursor: pointer; text-align: left;
+    transition: all 0.2s ease; position: relative;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.02); width: 100%;
+  }
+  .agent-card:hover { border-color: rgba(6,33,51,0.14); background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  .agent-card.active { background: white; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+  .agent-card .accent-bar { position: absolute; bottom: 0; left: 0; right: 0; height: 2.5px; border-radius: 0 0 12px 12px; display: none; }
+  .agent-card.active .accent-bar { display: block; }
+
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .card-number { font-size: 28px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+  .pill { font-size: 10px; font-weight: 600; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.5px; text-transform: uppercase; }
+  .pill-muted { background: rgba(6,33,51,0.04); color: rgba(6,33,51,0.4); }
+  .card-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.3px; }
+  .card-desc { font-size: 13px; line-height: 1.5; color: rgba(6,33,51,0.5); }
+  .intg-pills { display: flex; gap: 4px; margin-top: 12px; flex-wrap: wrap; }
+  .intg-pill { font-size: 10px; font-weight: 600; background: rgba(6,33,51,0.04); color: rgba(6,33,51,0.4); padding: 3px 8px; border-radius: 5px; border: 1px solid rgba(6,33,51,0.05); }
+
+  /* Detail panel */
+  .detail-panel {
+    background: white; border-radius: 18px; padding: 28px 24px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+    animation: fadeSlide 0.3s ease; margin-top: 24px;
+  }
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; }
+  .detail-col-title { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: rgba(6,33,51,0.35); margin-bottom: 10px; }
+  .detail-item { display: flex; gap: 8px; margin-bottom: 8px; align-items: flex-start; }
+  .detail-dot { width: 5px; height: 5px; min-width: 5px; border-radius: 50%; margin-top: 6px; }
+  .detail-text { font-size: 13px; line-height: 1.5; color: rgba(6,33,51,0.6); }
+
+  /* Flow view */
+  .flow-node {
+    background: rgba(255,255,255,0.5); border: 1.5px solid rgba(6,33,51,0.07);
+    border-radius: 12px; padding: 14px 16px; cursor: pointer; text-align: left;
+    transition: all 0.2s ease; width: 100%;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+  }
+  .flow-node:hover { border-color: rgba(6,33,51,0.14); background: white; }
+  .flow-node.active { background: white; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+  .flow-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .flow-single { max-width: 480px; }
+  .layer-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: rgba(6,33,51,0.3); margin-bottom: 10px; }
+  .flow-arrow { display: flex; align-items: center; gap: 10px; padding: 10px 0 10px 20px; }
+  .flow-arrow-line { width: 1.5px; height: 28px; background: linear-gradient(to bottom, rgba(6,33,51,0.12), rgba(6,33,51,0.05)); }
+  .flow-arrow-label { font-size: 11px; color: rgba(6,33,51,0.3); font-weight: 500; font-style: italic; }
+  .human-node { display: flex; align-items: center; gap: 12px; background: white; border: 1.5px dashed rgba(6,33,51,0.15); border-radius: 14px; padding: 16px 20px; max-width: 480px; }
+  .human-icon { width: 36px; height: 36px; border-radius: 10px; background: rgba(6,33,51,0.05); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+
+  /* Build plan */
+  .plan-header { background: white; border-radius: 16px; padding: 20px 24px; border: 1px solid rgba(6,33,51,0.07); margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
+  .plan-legend { display: flex; gap: 12px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 3px; }
+  .legend-label { font-size: 11px; color: rgba(6,33,51,0.5); font-weight: 500; }
+
+  .week-card { background: white; border: 1.5px solid rgba(6,33,51,0.07); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,0.02); transition: all 0.2s ease; margin-bottom: 12px; }
+  .week-card.expanded { box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
+  .week-header { width: 100%; padding: 18px 22px; border: none; background: transparent; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 16px; font-family: inherit; color: inherit; }
+  .week-badge { width: 40px; height: 40px; border-radius: 12px; min-width: 40px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; }
+  .week-title { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
+  .week-dates { font-size: 11px; color: rgba(6,33,51,0.35); font-weight: 500; }
+  .week-theme { font-size: 13px; color: rgba(6,33,51,0.45); font-style: italic; }
+  .week-count { font-size: 12px; color: rgba(6,33,51,0.3); font-weight: 600; }
+  .week-chevron { transition: transform 0.2s ease; }
+
+  .week-body { padding: 0 22px 18px; animation: fadeSlide 0.25s ease; }
+  .task-btn {
+    width: 100%; text-align: left; border: 1px solid rgba(6,33,51,0.06);
+    border-radius: 12px; padding: 14px 16px; cursor: pointer;
+    background: rgba(6,33,51,0.015); transition: all 0.2s ease;
+    margin-bottom: 8px; font-family: inherit; color: inherit;
+  }
+  .task-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .task-name { font-size: 14px; font-weight: 600; }
+  .task-pills { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+  .task-detail { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(6,33,51,0.06); }
+  .task-desc { font-size: 13px; line-height: 1.6; color: rgba(6,33,51,0.6); margin-bottom: 14px; }
+  .done-box { background: rgba(34,168,97,0.06); border: 1px solid rgba(34,168,97,0.12); border-radius: 10px; padding: 10px 14px; }
+  .done-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #22A861; margin-bottom: 4px; }
+  .done-text { font-size: 13px; line-height: 1.55; color: rgba(6,33,51,0.65); }
+
+  .tooling-box { background: white; border-radius: 16px; padding: 20px 24px; border: 1px solid rgba(6,33,51,0.07); margin-top: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
+  .tooling-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .tooling-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .tooling-desc { font-size: 13px; line-height: 1.55; color: rgba(6,33,51,0.55); }
+
+  /* Changelog */
+  .changelog { background: rgba(87,60,255,0.03); border: 1px solid rgba(87,60,255,0.08); border-radius: 14px; padding: 18px 20px; margin-top: 24px; }
+  .changelog-title { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #573CFF; margin-bottom: 10px; }
+  .changelog-item { display: flex; gap: 10px; margin-bottom: 6px; align-items: flex-start; }
+  .changelog-tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.3px; text-transform: uppercase; min-width: 60px; text-align: center; flex-shrink: 0; }
+  .changelog-text { font-size: 13px; line-height: 1.5; color: rgba(6,33,51,0.55); }
+
+  .footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid rgba(6,33,51,0.08); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .footer-left { font-size: 12px; color: rgba(6,33,51,0.35); font-weight: 500; }
+  .footer-right { font-size: 11px; color: rgba(6,33,51,0.25); }
+
+  .hidden { display: none; }
+  @keyframes fadeSlide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+<div class="glow-1"></div>
+<div class="glow-2"></div>
+
+<div class="container">
+  <!-- Header -->
+  <div style="margin-bottom:40px">
+    <div class="logo">jem</div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="channel-pill">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>
+        LinkedIn
+      </div>
+      <div class="version-pill">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        v2 — Native build
+      </div>
+    </div>
+    <h1>Community Manager: LinkedIn</h1>
+    <p class="subtitle">A weekly content pipeline for the Jem company LinkedIn page. Six sub-agents built as native Claude skills, orchestrated by a scheduled task, with Notion as the state layer and Slack as an input source. Human approval on every post.</p>
+    <div class="arch-badge">
+      <div class="arch-badge-dot"></div>
+      <span class="arch-badge-text">Runs entirely in Claude · No external workflow tools · Notion for state · Manual LinkedIn publish</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('cards')">Sub-agents</button>
+    <button class="tab-btn" onclick="switchTab('flow')">Workflow</button>
+    <button class="tab-btn" onclick="switchTab('plan')">Build plan</button>
+  </div>
+
+  <!-- Tab content containers -->
+  <div id="tab-cards"></div>
+  <div id="tab-flow" class="hidden"></div>
+  <div id="tab-plan" class="hidden"></div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="footer-left">Jem Marketing · LinkedIn Community Manager · Agent Architecture v2</div>
+    <div class="footer-right">6 Claude skills · Weekly cadence · Human-in-the-loop · No n8n</div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───
+const SUB_AGENTS = [
+  { id:"internal-scout", number:"01", name:"Internal Scout", cadence:"Weekly", category:"Research", color:"#FF697F", integrations:["Slack MCP","Notion MCP"],
+    summary:"Scans internal Slack channels for content-worthy signals — client wins, product updates, team milestones, interesting data points. Writes opportunities to the Notion scout database.",
+    inputs:["Defined list of Slack channels (e.g. #sales, #customer-success, #product, #general) via Slack MCP","Notion pages: case studies, product roadmap, team updates via Notion MCP"],
+    outputs:["Ranked shortlist of content opportunities in Notion","Each with source link, one-line summary, and suggested angle"],
+    rules:["Only surfaces signals matching defined content triggers","Prioritises recency and relevance","Doesn't write — only identifies raw material","Reads Slack directly via MCP, no API plumbing needed"] },
+  { id:"external-radar", number:"02", name:"External Radar", cadence:"Weekly", category:"Research", color:"#573CFF", integrations:["Web Search","Notion MCP"],
+    summary:"Monitors competitors, industry publications and key voices for newsworthy moments and opinion-worthy developments. Uses web search to scan external sources.",
+    inputs:["Competitor watchlist stored in Notion (PayMeNow, HR tech publications, key LinkedIn profiles)","Web search for latest news, posts, and industry developments"],
+    outputs:["Ranked list of external content opportunities in Notion","Each with context, source, and suggested Jem angle"],
+    rules:["Flags competitor moves, trending conversations, industry data","Suggests a Jem-specific take — not just a reshare","Same Notion database format as Internal Scout for easy merging"] },
+  { id:"content-planner", number:"03", name:"Content Planner", cadence:"Weekly", category:"Strategy", color:"#22A861", integrations:["Notion MCP"],
+    summary:"Filters, prioritises and schedules the week's content. Reads from the combined scout/radar database, cross-references recent post history, and outputs a weekly calendar.",
+    inputs:["Combined opportunities from Internal Scout + External Radar in Notion","Recent post history from Jem LinkedIn (logged in Notion)","Content pillars and brand voice guidelines"],
+    outputs:["Weekly content calendar in Notion (3–5 posts)","Each post: content type, angle, source material, priority"],
+    rules:["Cross-references against recent posts to avoid repetition","Balances content pillars: deskless advocacy, financial wellness, HR tech, product, culture","Assigns content type: thought leadership, case study, industry commentary, team culture"] },
+  { id:"asset-matcher", number:"04", name:"Asset Matcher", cadence:"Per post", category:"Creative", color:"#AB53BF", integrations:["Google Drive MCP","Notion MCP"],
+    summary:"Searches Google Drive for photos, videos and graphics that pair with each planned post. Flags gaps where no suitable asset exists.",
+    inputs:["Planned posts from Content Planner in Notion","Google Drive asset library via MCP"],
+    outputs:["Suggested asset for each post (with Drive link)","Gap flags where no suitable asset exists"],
+    rules:["Never creates or edits visuals — only matches existing assets","Prioritises recent, high-quality assets","Flags to the human when a post needs a new asset"] },
+  { id:"content-writer", number:"05", name:"Content Writer", cadence:"Per post", category:"Execution", color:"#FF697F", integrations:["Notion MCP"],
+    summary:"Writes the actual LinkedIn posts in Jem's voice — direct, warm, insight-led. No ChatGPT-isms. Calibrated against real Jem post examples.",
+    inputs:["Content brief from Content Planner in Notion","Matched asset from Asset Matcher","Jem brand voice guidelines, tone references, and calibration library"],
+    outputs:["Draft LinkedIn post copy","Paired asset recommendation","Tagging and hashtag suggestions"],
+    rules:["Writes for the Jem company page voice","Follows LinkedIn best practice: hook → body → CTA","No rhythmic three-item lists, no 'it's not just X, it's Y', no emoji spam","UK English always","Anti-patterns list baked into the skill prompt"] },
+  { id:"approval-queue", number:"06", name:"Approval Queue Manager", cadence:"Per post", category:"Operations", color:"#573CFF", integrations:["Notion MCP"],
+    summary:"Packages drafts into a Notion review board for human sign-off. Every post needs approval before manual publishing to LinkedIn.",
+    inputs:["Completed drafts from Content Writer","Paired assets from Asset Matcher"],
+    outputs:["Structured review board in Notion","Each post: draft copy, asset link, source, rationale, suggested date","Status tracking: approve / request edits / kill"],
+    rules:["Every post requires human approval — no autonomous publishing","Human copies approved post to LinkedIn manually","Tracks approval history for reporting and iteration"] }
+];
+
+const CATEGORY_COLORS = { Research:"#573CFF", Strategy:"#22A861", Creative:"#AB53BF", Execution:"#FF697F", Operations:"#573CFF" };
+const TOOL_COLORS = { "Claude Skill":"#FF697F", "Skill Creator":"#FF697F", "Notion":"#22A861", "Dan":"rgba(6,33,51,0.55)", "Scheduled Task":"#AB53BF", "All":"#AB53BF", "Google Drive":"#573CFF" };
+
+const BUILD_PLAN = [
+  { week:1, dates:"16–20 Mar", title:"Content Writer + Voice Foundations", theme:"Can this thing write like Jem?", color:"#FF697F", items:[
+    { name:"Collect example LinkedIn posts", tool:"Dan", effort:"30 min", description:"Pull 10–15 example Jem LinkedIn posts from the company page — a mix of the best performers and a few you'd rather not repeat. These become the voice calibration benchmark.", done:"15 posts shared with Claude — good ones labelled as targets, weak ones labelled as anti-patterns." },
+    { name:"Voice calibration reference doc", tool:"Claude Skill", effort:"1 hr", description:"Claude analyses the example posts and builds a voice reference document: tone markers, sentence patterns, vocabulary preferences, structural habits, anti-patterns to avoid. This becomes the writer skill's source of truth.", done:"Reference doc that captures the Jem LinkedIn voice accurately enough that you'd nod reading it." },
+    { name:"Content pillars definition", tool:"Claude Skill", effort:"1 hr", description:"Formalise the 5 content pillars (deskless advocacy, financial wellness, HR tech, product, culture) with descriptions, example angles, and rough frequency targets. Stored as a reference the Content Planner skill will use later.", done:"Clear pillar definitions with 3–4 example angles each. You could hand this to a freelancer and they'd get it." },
+    { name:"Build Content Writer skill", tool:"Skill Creator", effort:"3 hrs", description:"Create the Claude skill using the skill-creator. System prompt incorporates the voice calibration doc and anti-patterns. Skill takes a content brief (angle, source material, content type, pillar) and outputs a draft LinkedIn post with hashtags and CTA.", done:"Feed it 5 manual briefs. It produces posts you'd publish with minor edits or less. No ChatGPT smell." },
+    { name:"Test and iterate writer output", tool:"Claude Skill", effort:"2 hrs", description:"Run the Content Writer skill against varied brief types: thought leadership, case study recap, industry commentary, culture post, product update. Grade each output, refine the prompt, re-test. Iterate until quality is consistent.", done:"All 5 content types produce publishable-quality drafts. You've documented any edge cases or weak spots." }
+  ]},
+  { week:2, dates:"23–27 Mar", title:"Internal Scout + External Radar", theme:"Can it find the right signals?", color:"#573CFF", items:[
+    { name:"Slack channel audit", tool:"Dan", effort:"30 min", description:"Identify which Slack channels are high-signal for content opportunities. Define the content triggers the Internal Scout should look for: client wins, product launches, data points, team stories, event recaps.", done:"List of 5–8 Slack channels + a trigger definition document with clear examples of what counts." },
+    { name:"Scout Notion database setup", tool:"Notion", effort:"30 min", description:"Create the Notion database where both scouts write their output. Properties: source, summary, suggested angle, content pillar, priority, scout type (internal/external), date found.", done:"Empty Notion database with the right schema, ready to receive scout output." },
+    { name:"Build Internal Scout skill", tool:"Skill Creator", effort:"2 hrs", description:"Create the Claude skill that reads from defined Slack channels via the Slack MCP, identifies content-worthy signals against the trigger definitions, and writes structured opportunities to the Notion database.", done:"Run it against recent Slack history. It surfaces 5–10 opportunities, at least half of which you agree are worth posting about." },
+    { name:"Competitor + source watchlist", tool:"Notion", effort:"30 min", description:"Define the external monitoring list in Notion: PayMeNow URLs, HR tech publications, LinkedIn profiles of CHROs/CFOs/influencers to watch. This is the External Radar's input configuration.", done:"Notion table with URLs, names, and monitoring rationale for each source." },
+    { name:"Build External Radar skill", tool:"Skill Creator", effort:"2 hrs", description:"Create the Claude skill that reads the watchlist from Notion, uses web search to scan each source for recent developments, and writes external opportunities to the same Notion scout database.", done:"Surfaces 3–5 external angles from the past week that Jem could credibly comment on." }
+  ]},
+  { week:3, dates:"30 Mar – 3 Apr", title:"Content Planner + Asset Matcher", theme:"Can it make editorial decisions?", color:"#22A861", items:[
+    { name:"Build Content Planner skill", tool:"Skill Creator", effort:"3 hrs", description:"The hardest skill to get right. Reads from the scout/radar Notion database, cross-references against recent LinkedIn post history (also in Notion), and outputs a prioritised weekly content calendar of 3–5 posts. Needs to make genuine editorial judgements about what's worth posting and balance the content pillars.", done:"Given a week of scout + radar output, it produces a 3–5 post calendar that matches what you'd have chosen manually." },
+    { name:"Build Asset Matcher skill", tool:"Skill Creator", effort:"1.5 hrs", description:"Create the skill that takes each planned post from Notion, searches Google Drive via MCP for relevant images/videos/graphics, and returns a suggested asset with Drive link — or flags a gap.", done:"For each planned post, it returns a relevant asset link or a clear 'nothing suitable — new asset needed' flag." },
+    { name:"First end-to-end dry run", tool:"All", effort:"2 hrs", description:"Run the full chain manually in sequence: Internal Scout → External Radar → Content Planner → Asset Matcher → Content Writer. Each step reads from / writes to Notion. Document where the pipeline breaks or produces weak output.", done:"A full week of draft LinkedIn content produced by the pipeline. You know exactly where the weak links are and have a punch list." }
+  ]},
+  { week:4, dates:"6–10 Apr", title:"Approval Queue + Orchestration", theme:"Wire it together and ship it", color:"#AB53BF", items:[
+    { name:"Approval Queue Notion board", tool:"Notion", effort:"1 hr", description:"Build the Notion review board: each post as a page with draft copy, paired asset link, source material, planner rationale, and suggested publish date. Status property: draft → ready for review → approved → published → killed. Views for 'needs review' and 'approved — ready to publish'.", done:"You can review and approve posts from a single Notion board with clear status workflows." },
+    { name:"Build Approval Queue skill", tool:"Skill Creator", effort:"1 hr", description:"Create the skill that takes completed writer output + matched assets from Notion and packages them into the approval board format. Adds rationale summary and suggested publish date.", done:"Drafts appear in the approval board ready for review with all context attached." },
+    { name:"Master pipeline scheduled task", tool:"Scheduled Task", effort:"2 hrs", description:"Create a single scheduled task that runs weekly (Monday morning). Calls each skill in sequence: Internal Scout → External Radar → Content Planner → Asset Matcher → Content Writer → Approval Queue. Each step writes to Notion so you can inspect the pipeline at any point. Sends a Slack notification when the pipeline completes.", done:"One scheduled trigger runs the full weekly pipeline end-to-end. You get a Slack ping when posts are ready for review." },
+    { name:"Week 1 live run", tool:"All", effort:"1 hr", description:"Trigger the full pipeline for real. Review the output in the Notion approval board, publish what's good to LinkedIn manually, document what needs fixing. This is your first live week.", done:"3–5 LinkedIn posts published from the AI pipeline with your approval. Punch list of improvements for cycle 2." }
+  ]}
+];
+
+// ─── STATE ───
+let currentTab = 'cards';
+let activeAgent = null;
+let expandedWeek = null;
+let expandedItem = null;
+
+// ─── TAB SWITCHING ───
+function switchTab(tab) {
+  currentTab = tab;
+  activeAgent = null;
+  expandedWeek = null;
+  expandedItem = null;
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+    const tabs = ['cards','flow','plan'];
+    btn.classList.toggle('active', tabs[i] === tab);
+  });
+  document.getElementById('tab-cards').classList.toggle('hidden', tab !== 'cards');
+  document.getElementById('tab-flow').classList.toggle('hidden', tab !== 'flow');
+  document.getElementById('tab-plan').classList.toggle('hidden', tab !== 'plan');
+  render();
+}
+
+// ─── RENDER ───
+function render() {
+  if (currentTab === 'cards') renderCards();
+  if (currentTab === 'flow') renderFlow();
+  if (currentTab === 'plan') renderPlan();
+}
+
+function renderCards() {
+  const el = document.getElementById('tab-cards');
+  let html = '<div class="cards-grid">';
+  SUB_AGENTS.forEach(a => {
+    const isActive = activeAgent === a.id;
+    const catColor = CATEGORY_COLORS[a.category];
+    html += `<button class="agent-card ${isActive?'active':''}" onclick="toggleAgent('${a.id}')" style="${isActive?`border-color:${a.color}50`:''}">`
+      + `<div class="card-header"><span class="card-number" style="color:${a.color}22">${a.number}</span>`
+      + `<div style="display:flex;gap:4px"><span class="pill" style="background:${catColor}10;color:${catColor}">${a.category}</span><span class="pill pill-muted">${a.cadence}</span></div></div>`
+      + `<div class="card-title">${a.name}</div><div class="card-desc">${a.summary}</div>`
+      + `<div class="intg-pills">${a.integrations.map(i=>`<span class="intg-pill">${i}</span>`).join('')}</div>`
+      + `<div class="accent-bar" style="background:${a.color}"></div></button>`;
+  });
+  html += '</div>';
+  if (activeAgent) {
+    const a = SUB_AGENTS.find(x=>x.id===activeAgent);
+    html += `<div class="detail-panel" style="border:1px solid ${a.color}20"><div class="detail-grid">`
+      + detailCol('Inputs', a.inputs, a.color+'80')
+      + detailCol('Outputs', a.outputs, '#22A86180')
+      + detailCol('Rules', a.rules, 'rgba(6,33,51,0.25)')
+      + '</div></div>';
+  }
+  el.innerHTML = html;
+}
+
+function renderFlow() {
+  const el = document.getElementById('tab-flow');
+  const research = SUB_AGENTS.filter(a=>a.category==='Research');
+  let html = '';
+
+  html += '<div style="margin-bottom:8px"><div class="layer-label">Research layer — Weekly · Claude Skills</div><div class="flow-row">'
+    + research.map(a=>flowNodeHtml(a)).join('') + '</div></div>';
+  html += flowArrowHtml('Content opportunities → Notion scout database');
+
+  html += '<div style="margin-bottom:8px"><div class="layer-label">Strategy layer — Weekly · Claude Skill</div><div class="flow-single">'
+    + flowNodeHtml(SUB_AGENTS[2]) + '</div></div>';
+  html += flowArrowHtml('Weekly content calendar → Notion');
+
+  html += '<div style="margin-bottom:8px"><div class="layer-label">Creative + Execution layer — Per post · Claude Skills</div><div class="flow-row">'
+    + flowNodeHtml(SUB_AGENTS[3]) + flowNodeHtml(SUB_AGENTS[4]) + '</div></div>';
+  html += flowArrowHtml('Drafts + paired assets → Notion approval board');
+
+  html += '<div style="margin-bottom:8px"><div class="layer-label">Operations layer — Per post · Claude Skill</div><div class="flow-single">'
+    + flowNodeHtml(SUB_AGENTS[5]) + '</div></div>';
+  html += flowArrowHtml('');
+
+  html += '<div class="human-node"><div class="human-icon">👤</div><div><div style="font-size:14px;font-weight:700;margin-bottom:2px">Human Review + Publish</div>'
+    + '<div style="font-size:12px;color:rgba(6,33,51,0.5)">Approve, request edits, or kill in Notion. Copy approved posts to LinkedIn manually. Every post needs sign-off.</div></div></div>';
+
+  if (activeAgent) {
+    const a = SUB_AGENTS.find(x=>x.id===activeAgent);
+    html += `<div class="detail-panel" style="border:1px solid ${a.color}20"><h4 style="font-size:16px;font-weight:700;margin:0 0 16px">${a.number}. ${a.name}</h4>`
+      + `<div class="detail-grid">` + detailCol('Inputs',a.inputs,a.color+'80') + detailCol('Outputs',a.outputs,'#22A86180') + detailCol('Rules',a.rules,'rgba(6,33,51,0.25)') + '</div></div>';
+  }
+  el.innerHTML = html;
+}
+
+function renderPlan() {
+  const el = document.getElementById('tab-plan');
+  let html = '';
+
+  // Header
+  html += '<div class="plan-header"><div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:16px">'
+    + '<div><div class="detail-col-title" style="margin-bottom:6px">Build timeline</div><div style="font-size:20px;font-weight:700;letter-spacing:-0.5px">4 weeks — 16 Mar to 10 Apr 2026</div></div>'
+    + '<div class="plan-legend">'
+    + legendItem('#FF697F','Claude Skill') + legendItem('#573CFF','Google Drive') + legendItem('#22A861','Notion') + legendItem('#AB53BF','Scheduled Task') + legendItem('rgba(6,33,51,0.55)','Dan (manual)')
+    + '</div></div>'
+    + '<p style="font-size:13px;line-height:1.6;color:rgba(6,33,51,0.5);margin:12px 0 0;max-width:680px">Bottom-up build, same as before — but everything runs natively in Claude as skills. No n8n, no external workflow tools. Start with the Content Writer to validate quality, then build the research layer, then planning, then wire it all together with a single scheduled task. Each week produces a testable output.</p></div>';
+
+  // Weeks
+  BUILD_PLAN.forEach(w => {
+    const isExp = expandedWeek === w.week;
+    html += `<div class="week-card ${isExp?'expanded':''}" style="${isExp?`border-color:${w.color}40`:''}">`
+      + `<button class="week-header" onclick="toggleWeek(${w.week})">`
+      + `<div class="week-badge" style="background:${w.color}10;color:${w.color}">W${w.week}</div>`
+      + `<div style="flex:1"><div style="display:flex;align-items:center;gap:8px;margin-bottom:2px"><span class="week-title">${w.title}</span><span class="week-dates">${w.dates}</span></div>`
+      + `<div class="week-theme">${w.theme}</div></div>`
+      + `<div class="week-count">${w.items.length} tasks</div>`
+      + `<svg class="week-chevron" style="transform:${isExp?'rotate(180deg)':'rotate(0)'}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(6,33,51,0.3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`
+      + '</button>';
+
+    if (isExp) {
+      html += '<div class="week-body">';
+      w.items.forEach((item, i) => {
+        const key = `${w.week}-${i}`;
+        const isItemExp = expandedItem === key;
+        const tc = TOOL_COLORS[item.tool] || 'rgba(6,33,51,0.4)';
+        html += `<button class="task-btn" onclick="event.stopPropagation();toggleItem('${key}')" style="${isItemExp?`border-color:${tc}25;background:${tc}04`:''}">`
+          + `<div class="task-header"><div style="flex:1"><span class="task-name">${item.name}</span></div>`
+          + `<div class="task-pills"><span class="pill" style="background:${tc}12;color:${tc};font-weight:700;letter-spacing:0.3px">${item.tool}</span>`
+          + `<span class="pill pill-muted">${item.effort}</span></div></div>`;
+        if (isItemExp) {
+          html += `<div class="task-detail"><p class="task-desc">${item.description}</p>`
+            + `<div class="done-box"><div class="done-label">Done looks like</div><div class="done-text">${item.done}</div></div></div>`;
+        }
+        html += '</button>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+
+  // Tooling rationale
+  html += '<div class="tooling-box"><div class="detail-col-title" style="margin-bottom:12px">Tooling rationale</div><div class="tooling-grid">'
+    + '<div><div class="tooling-title" style="color:#FF697F">Claude Skills</div><div class="tooling-desc">Each sub-agent is a Claude skill with a dedicated system prompt. Skills handle all intelligence: content writing, editorial judgement, research analysis, asset matching. Built using the skill-creator, iterable without touching any external system.</div></div>'
+    + '<div><div class="tooling-title" style="color:#AB53BF">Scheduled Tasks</div><div class="tooling-desc">One master scheduled task orchestrates the weekly pipeline. Runs Monday morning, calls each skill in sequence, writes to Notion at every step. Replaces the n8n orchestration layer entirely — simpler, no context-switching between platforms.</div></div>'
+    + '<div><div class="tooling-title" style="color:#22A861">Notion</div><div class="tooling-desc">All the state — scout database, content calendar, approval queue, configuration docs (watchlists, pillars, triggers). Everything the skills read from and write to. Your single pane of glass for the whole pipeline.</div></div>'
+    + '<div><div class="tooling-title" style="color:#573CFF">MCP Connectors</div><div class="tooling-desc">Slack MCP for reading internal channels. Google Drive MCP for searching the asset library. Notion MCP for all database operations. No custom API integrations needed — the connectors are already wired up.</div></div>'
+    + '</div></div>';
+
+  // Changelog
+  html += '<div class="changelog"><div class="changelog-title">v1 → v2 Changelog</div>'
+    + changelogItem('removed', 'n8n removed entirely — all orchestration moved to Claude scheduled tasks')
+    + changelogItem('removed', 'LinkedIn API integration removed — manual copy-paste for 3–5 posts/week')
+    + changelogItem('changed', 'All sub-agents rebuilt as native Claude skills using skill-creator')
+    + changelogItem('changed', 'Asset Matcher uses Google Drive MCP instead of custom Lovable API')
+    + changelogItem('changed', 'Task timings recalibrated — realistic hours, not padded half-days')
+    + changelogItem('added', 'MCP connectors as explicit tooling layer (Slack, Notion, Google Drive)')
+    + changelogItem('added', 'Slack notification on pipeline completion')
+    + changelogItem('added', 'Build dates updated to start 16 Mar 2026')
+    + '</div>';
+
+  el.innerHTML = html;
+}
+
+// ─── HELPERS ───
+function toggleAgent(id) { activeAgent = activeAgent === id ? null : id; render(); }
+function toggleWeek(w) { expandedWeek = expandedWeek === w ? null : w; expandedItem = null; render(); }
+function toggleItem(key) { expandedItem = expandedItem === key ? null : key; render(); }
+
+function detailCol(title, items, dotColor) {
+  return '<div><div class="detail-col-title">' + title + '</div>'
+    + items.map(item => `<div class="detail-item"><div class="detail-dot" style="background:${dotColor}"></div><span class="detail-text">${item}</span></div>`).join('')
+    + '</div>';
+}
+
+function flowNodeHtml(a) {
+  const isActive = activeAgent === a.id;
+  return `<button class="flow-node ${isActive?'active':''}" onclick="toggleAgent('${a.id}')" style="${isActive?`border-color:${a.color}50`:''}">`
+    + `<div style="display:flex;align-items:center;gap:10px">`
+    + `<span style="font-size:22px;font-weight:800;color:${a.color}25;letter-spacing:-1px;line-height:1;min-width:28px">${a.number}</span>`
+    + `<div><div style="font-size:14px;font-weight:700;letter-spacing:-0.2px">${a.name}</div>`
+    + `<div style="display:flex;gap:4px;margin-top:4px">${a.integrations.map(i=>`<span style="font-size:9px;font-weight:600;background:rgba(6,33,51,0.04);color:rgba(6,33,51,0.4);padding:2px 6px;border-radius:4px">${i}</span>`).join('')}</div>`
+    + '</div></div></button>';
+}
+
+function flowArrowHtml(label) {
+  return `<div class="flow-arrow"><div class="flow-arrow-line"></div>${label?`<span class="flow-arrow-label">${label}</span>`:''}</div>`;
+}
+
+function legendItem(color, label) {
+  return `<div class="legend-item"><div class="legend-dot" style="background:${color}"></div><span class="legend-label">${label}</span></div>`;
+}
+
+function changelogItem(type, text) {
+  const colors = { removed:'#FF697F', changed:'#573CFF', added:'#22A861' };
+  const bgs = { removed:'rgba(255,105,127,0.08)', changed:'rgba(87,60,255,0.08)', added:'rgba(34,168,97,0.08)' };
+  return `<div class="changelog-item"><span class="changelog-tag" style="background:${bgs[type]};color:${colors[type]}">${type}</span><span class="changelog-text">${text}</span></div>`;
+}
+
+// ─── INIT ───
+render();
+</script>
+</body>
+</html>
